@@ -254,3 +254,48 @@ describe('HttpCacheInterceptor — cache write error handling (Issue #41)', () =
     expect(invalidate).toHaveBeenCalledWith('courses');
   });
 });
+
+
+// ── Issue #200 — tenant-scoped cache keys ──────────────────────────────────
+
+describe('HttpCacheInterceptor — tenant-scoped keys (Issue #200)', () => {
+  it('produces distinct cache keys for different tenants even on public endpoints', async () => {
+    const { tenantContext } = await import('../tenant/tenant-context');
+    const cacheSet = jest.fn().mockResolvedValue(undefined);
+    const cacheService = {
+      buildKey: (ns: string, params: Record<string, unknown>) => {
+        const parts = Object.keys(params)
+          .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
+          .sort()
+          .map((k) => `${k}=${params[k]}`);
+        return `cache:${ns}${parts.length ? ':' + parts.join('&') : ''}`;
+      },
+      get: jest.fn().mockResolvedValue(null),
+      set: cacheSet,
+      invalidateNamespace: jest.fn().mockResolvedValue(undefined),
+    } as unknown as CacheService;
+    const metadata = {
+      [CACHE_NAMESPACE_KEY]: 'courses:list',
+      [CACHE_TTL_KEY]: 60,
+      [CACHE_PUBLIC_KEY]: true,
+    };
+    const interceptor = new HttpCacheInterceptor(cacheService, makeReflector(metadata));
+
+    const [ctxA] = makeContext({ metadata });
+    await tenantContext.run({ tenantId: 'tenant-a', tenantSlug: 'a' }, async () => {
+      const obs = await interceptor.intercept(ctxA, makeHandler('a'));
+      await lastValueFrom(obs);
+    });
+    const [ctxB] = makeContext({ metadata });
+    await tenantContext.run({ tenantId: 'tenant-b', tenantSlug: 'b' }, async () => {
+      const obs = await interceptor.intercept(ctxB, makeHandler('b'));
+      await lastValueFrom(obs);
+    });
+
+    const keyA = cacheSet.mock.calls[0][0] as string;
+    const keyB = cacheSet.mock.calls[1][0] as string;
+    expect(keyA).toContain('_tid=tenant-a');
+    expect(keyB).toContain('_tid=tenant-b');
+    expect(keyA).not.toBe(keyB);
+  });
+});
