@@ -59,7 +59,7 @@ describe('RecommendationsService', () => {
     }).compile();
 
     service = module.get<RecommendationsService>(RecommendationsService);
-    jest.clearAllMocks();
+    jest.resetAllMocks();
   });
 
   describe('getRecommendations()', () => {
