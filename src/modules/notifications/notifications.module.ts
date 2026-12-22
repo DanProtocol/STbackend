@@ -8,9 +8,10 @@ import { NotificationEmailProcessor } from './notification-email.processor';
 import { SmsService } from './sms.service';
 import { SmsController } from './sms.controller';
 import { PrismaModule } from '../../common/prisma/prisma.module';
+import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, QueueModule],
+  imports: [ConfigModule, PrismaModule, QueueModule, RealtimeModule],
   providers: [NotificationsService, NotificationEmailProcessor, SmsService],
   controllers: [NotificationsController, SmsController],
   exports: [NotificationsService, SmsService],
